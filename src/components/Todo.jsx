@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
-
-const API = "http://localhost:5000/api/todos";
+import { getTodos, updateTodo, deleteTodo } from "../services/todoApi";
 
 function Todo() {
   const [todos, setTodos] = useState([]);
-  const [title, setTitle] = useState("");
+  const [editId, setEditId] = useState(null);
+  const [editText, setEditText] = useState("");
 
   const fetchTodos = async () => {
-    const res = await axios.get(API);
+    const res = await getTodos();
     setTodos(res.data);
   };
 
@@ -16,63 +15,96 @@ function Todo() {
     fetchTodos();
   }, []);
 
-  const addTodo = async () => {
-    if (!title) return;
-    await axios.post(API, { title });
-    setTitle("");
+
+  const toggleComplete = async (id, completed) => {
+    await updateTodo(id, { completed: !completed });
     fetchTodos();
   };
 
-  const updateTodo = async (id, completed) => {
-    await axios.put(`${API}/${id}`, { completed: !completed });
+
+  const removeTodo = async (id) => {
+    await deleteTodo(id);
     fetchTodos();
   };
 
-  const deleteTodo = async (id) => {
-    await axios.delete(`${API}/${id}`);
+  // 🔹 START EDIT
+  const startEdit = (todo) => {
+    setEditId(todo._id);
+    setEditText(todo.title);
+  };
+
+  // 🔹 SAVE EDIT
+  const saveEdit = async (id) => {
+    if (!editText.trim()) return;
+    await updateTodo(id, { title: editText });
+    setEditId(null)
+    
+    setEditText("");
     fetchTodos();
   };
 
   return (
-    <div className="bg-white p-6 rounded shadow-md w-96">
-      <h1 className="text-2xl font-bold mb-4 text-center">Todo List</h1>
+    <div className="flex justify-center mt-20">
+      <div className="bg-white p-6 shadow w-96">
+        <h2 className="text-xl font-bold mb-4">Task List</h2>
 
-      <div className="flex mb-4">
-        <input
-          className="border p-2 flex-1"
-          placeholder="Add todo"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <button
-          onClick={addTodo}
-          className="bg-blue-500 text-white px-4 ml-2"
-        >
-          Add
-        </button>
-      </div>
+        <div className="py-6">
+          {todos.map((todo) => (
+            <div
+              key={todo._id}
+              className="flex justify-between items-center mb-3"
+            >
+              {/* LEFT SIDE: TEXT / INPUT */}
+              {editId === todo._id ? (
+                <input
+                  className="border p-1 flex-1 mr-2"
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                />
+              ) : (
+                <span
+                  onClick={() =>
+                    toggleComplete(todo._id, todo.completed)
+                  }
+                  className={`cursor-pointer flex-1 ${
+                    todo.completed
+                      ? "line-through text-gray-500"
+                      : ""
+                  }`}
+                >
+                  {todo.title}
+                </span>
+              )}
 
-      {todos.map((todo) => (
-        <div
-          key={todo._id}
-          className="flex justify-between items-center mb-2"
-        >
-          <span
-            onClick={() => updateTodo(todo._id, todo.completed)}
-            className={`cursor-pointer ${
-              todo.completed ? "line-through text-gray-500" : ""
-            }`}
-          >
-            {todo.title}
-          </span>
-          <button
-            onClick={() => deleteTodo(todo._id)}
-            className="text-red-500"
-          >
-            X
-          </button>
+              {/* RIGHT SIDE: BUTTONS */}
+              <div className="flex space-x-3">
+                <button
+                  onClick={() => removeTodo(todo._id)}
+                  className="text-red-600"
+                >
+                  Delete
+                </button>
+
+                {editId === todo._id ? (
+                  <button
+                    onClick={() => saveEdit(todo._id)}
+                    className="text-green-600"
+                  >
+                    Save
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => startEdit(todo)}
+                    className="text-blue-600"
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
     </div>
   );
 }
